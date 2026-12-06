@@ -8,6 +8,14 @@
 
 create extension if not exists pgcrypto;
 
+-- Extra columns the 00-foundation data model needs. Safe to re-run.
+alter table public.families add column if not exists me_id   uuid references public.people(id) on delete set null;
+alter table public.families add column if not exists sample  boolean not null default false;
+alter table public.people   add column if not exists rel     text;   -- "Grandmother", "Father"... from the family chat
+alter table public.people   add column if not exists side    text;   -- father's side / mother's side / ''
+alter table public.people   add column if not exists gen     int not null default 0;  -- generation relative to me
+alter table public.people   add column if not exists sample  boolean not null default false;
+
 -- ---------- tables ----------
 create table if not exists public.families (
   id          uuid primary key default gen_random_uuid(),
@@ -35,6 +43,38 @@ create table if not exists public.people (
   created_at     timestamptz not null default now()
 );
 create index if not exists people_family on public.people(family_id);
+
+-- Chapters tell a person's life story (the 00-foundation model, replacing the old stories view).
+create table if not exists public.chapters (
+  id          uuid primary key default gen_random_uuid(),
+  family_id   uuid not null references public.families(id) on delete cascade,
+  person_id   uuid not null references public.people(id) on delete cascade,  -- whose life
+  year        int check (year between 1850 and 2100),
+  approx      boolean not null default false,
+  is_today    boolean not null default false,
+  title       text not null check (char_length(title) between 1 and 120),
+  place       text,
+  scene       text not null default 'generic',
+  original    text,      -- their own words, original language
+  en          text,
+  ms          text,
+  summary     text,
+  people      jsonb not null default '[]'::jsonb,   -- names mentioned in the chapter
+  ask         jsonb not null default '[]'::jsonb,   -- follow-up questions for next time
+  told_by     text,
+  status      text not null default 'published' check (status in ('draft','published')),
+  audio_path  text,      -- storage path of their real voice
+  photo_path  text,
+  chat_id     uuid,
+  sample      boolean not null default false,
+  created_by  uuid default auth.uid(),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists chapters_family on public.chapters(family_id);
+create index if not exists chapters_person on public.chapters(person_id);
+drop trigger if exists chapters_touch on public.chapters;
+create trigger chapters_touch before update on public.chapters for each row execute function public.touch_updated_at();
 
 create table if not exists public.family_members (
   family_id    uuid not null references public.families(id) on delete cascade,

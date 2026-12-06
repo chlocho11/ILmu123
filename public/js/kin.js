@@ -2,6 +2,10 @@
 // which generation they belong to, and which extra links a new link implies.
 // Edges: parent (a is parent of b), spouse, sibling. Siblings are also inferred from shared parents.
 
+// The relation list the family chat and tree use, with the generation relative to "me".
+export const RELS = [['Grandmother', -2], ['Grandfather', -2], ['Great-grandmother', -3], ['Great-grandfather', -3], ['Mother', -1], ['Father', -1], ['Aunt', -1], ['Uncle', -1], ['Sibling', 0], ['Cousin', 0], ['Spouse', 0], ['Child', 1], ['Niece or nephew', 1], ['Grandchild', 2]];
+export const genOf = rel => (RELS.find(x => x[0] === rel) || ['', 0])[1];
+
 export function graph(people, relations) {
   const ids = new Set(people.map(p => p.id));
   const mk = () => new Map([...ids].map(i => [i, new Set()]));

@@ -12,17 +12,31 @@ export function toast(msg, ms = 2600) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-// One overlay panel at a time. open(html) returns the pane so callers can wire events.
+// One sheet at a time. open(html) puts it in #sheet (the app shell's bottom sheet) and returns
+// the pane so callers can wire events; close() hides it again. Kept for modules that predate
+// the sheet router (auth.js, and the orb in step 2 will take over the same element).
 const listeners = new Set();
 export function onPanelClose(fn) { listeners.add(fn); }
 export function open(html) {
-  const ov = $('#ov'), pane = $('#pane');
-  pane.innerHTML = html; ov.scrollTop = 0; ov.classList.add('on');
+  const sheet = $('#sheet'), pane = $('#sheetIn');
+  pane.innerHTML = html;
+  $('#scrim').hidden = false; sheet.hidden = false;
+  requestAnimationFrame(() => sheet.classList.add('on'));
+  sheet.__depth = (sheet.__depth || 0) + 1;
   const f = pane.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 50);
   return pane;
 }
-export function close() { $('#ov').classList.remove('on'); listeners.forEach(f => f()); }
-export const isOpen = () => $('#ov').classList.contains('on');
+export function close() {
+  const sheet = $('#sheet');
+  if (sheet.__depth > 1) { sheet.__depth--; return; }
+  sheet.__depth = 0;
+  sheet.classList.remove('on');
+  $('#scrim').hidden = true;
+  $('#x').hidden = true;
+  listeners.forEach(f => f());
+  setTimeout(() => { sheet.hidden = true; $('#sheetIn').innerHTML = ''; }, 250);
+}
+export const isOpen = () => !$('#sheet').hidden;
 
 // Labels for a story's year.
 export const ylab = s => s.is_today ? 'Today' : s.year ? (s.approx ? 'c. ' : '') + s.year : 'Undated';

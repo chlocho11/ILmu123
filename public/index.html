@@ -15,43 +15,21 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css">
 </head>
-<body class="path">
-<div class="stage" id="stage"><div class="shade"></div></div>
-<div class="grain" aria-hidden="true"></div>
+<body>
+<!-- Every page is one section. app.js shows the one the hash route asks for. -->
+<section id="landing" class="sec" hidden></section>
+<section id="home" class="sec" hidden></section>
+<section id="person" class="sec" hidden></section>
+<section id="film" class="sec" hidden></section>
 
-<div class="pathv" id="pathv"><div class="pin" id="pin"></div></div>
-<div class="phead" id="phead"></div>
-<div class="phint" id="phint"></div>
+<!-- One bottom sheet at a time: talk orb, tree check, summary check, edit person, chapter details. -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
+  <button class="x" id="x" aria-label="Close" hidden>✕</button>
+  <div class="sheet-in" id="sheetIn"></div>
+</aside>
 
-<header class="top" id="top">
-  <button class="brand" id="bFilms" aria-label="Choose whose life story">Rooted <span class="who" id="whoName"></span> <span aria-hidden="true">▾</span></button>
-  <div class="seg" id="seg" role="tablist"><button data-v="path" class="on" role="tab">Life path</button><button data-v="film" role="tab">Film</button></div>
-  <div class="sp"></div>
-  <button class="tb pri" id="bAdd">+ <span class="hide-s">Add a </span>story</button>
-  <button class="tb" id="bWho">Who<span class="hide-m"> they are</span></button>
-  <button class="tb" id="bFam">Family</button>
-  <button class="tb" id="bElder" aria-label="Elder mode">👵<span class="hide-m"> Elder mode</span></button>
-  <button class="tb icon" id="bMenu" aria-label="Settings">⚙</button>
-</header>
-
-<div class="head" id="head"></div>
-<div class="subs" id="subs"></div>
-<div class="bar" id="bar">
-  <div class="player">
-    <button class="pb" id="play" aria-label="Play">▶</button>
-    <div class="wave" id="wave" aria-label="Their voice"></div>
-    <span class="time" id="time">0:00</span>
-    <div class="lang" id="lang"><button data-l="en" class="on">EN</button><button data-l="ms">BM</button><button data-l="none">原文</button></div>
-    <button class="tb" id="bMore">More ⋯</button>
-  </div>
-  <div class="tline"><button class="nav" id="prev" aria-label="Previous chapter">‹</button><div class="track" id="track"></div><button class="nav" id="next" aria-label="Next chapter">›</button></div>
-  <div class="note" id="note"></div>
-</div>
-
-<div class="ov" id="ov" role="dialog" aria-modal="true"><button class="x" id="x" aria-label="Close">✕</button><div class="pane" id="pane"></div></div>
-<div class="elder" id="elder" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="banner" id="banner" hidden></div>
 
 <script src="/vendor/supabase.js" defer></script>
 <script type="module" src="/js/app.js"></script>

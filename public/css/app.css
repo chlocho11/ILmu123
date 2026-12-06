@@ -230,3 +230,26 @@ body.elder .lead{font-size:18px}
   .msg{max-width:94%}
 }
 @media (max-height:560px) and (orientation:landscape){.phead h1{font-size:34px}.phead{top:64px}.head{top:64px}.title{font-size:36px}.subs{bottom:120px}.big{width:180px;height:180px}}
+
+/* ---------- foundation: pages and the bottom sheet (00-foundation.md) ---------- */
+.sec{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.page{max-width:720px;margin:0 auto;padding:calc(70px + var(--safe-t)) 22px calc(60px + var(--safe-b))}
+.page h1{font:600 clamp(34px,7vw,58px)/1.05 "Cormorant Garamond",serif;margin:10px 0 12px}
+.page .lead{max-width:56ch;color:var(--dim)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:26px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:26px}
+.pcard{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid var(--line);border-radius:22px;background:rgba(255,255,255,.025);padding:16px;min-height:88px;transition:.2s ease-out}
+.pcard:hover{transform:translateY(-2px);border-color:var(--amb)}
+.pcard b{font:600 19px Inter}
+.pcard span{color:var(--dim);font-size:14px}
+.pcard small{color:var(--amb);font-size:12px;margin-top:2px}
+
+/* bottom sheet: slides up from the bottom, full height on a phone, centred 720px panel on desktop */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(8,7,6,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fd .3s ease}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;max-height:92vh;display:flex;transform:translateY(102%);transition:transform .28s ease-out}
+.sheet.on{transform:translateY(0)}
+.sheet-in{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:26px 22px calc(34px + var(--safe-b));width:100%}
+@media (min-width:720px){
+  .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-40%);width:720px;max-height:86vh;border-radius:26px;opacity:0;transition:transform .28s ease-out,opacity .28s ease-out}
+  .sheet.on{transform:translate(-50%,-50%);opacity:1}
+}

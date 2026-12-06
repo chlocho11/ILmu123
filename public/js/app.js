@@ -6,6 +6,7 @@ import { $, esc, toast } from './util.js';
 import { S, on, refresh, person, isSample, chaptersOf, peopleInTree, displayName, loadSampleFamily } from './state.js';
 import { localStore, cloudStore } from './store.js';
 import { welcome, familyGate } from './auth.js';
+import { mini } from './scenes.js';
 
 /* ---------- routing ---------- */
 function parseHash() {
@@ -56,20 +57,39 @@ function closeSheet() { // user close (scrim tap or a ✕ button)
 $('#scrim').onclick = () => closeSheet();
 $('#x').onclick = () => closeSheet();
 
-/* ---------- pages (skeletons; steps 1, 4, 5, 7 and 8 fill them in) ---------- */
+/* ---------- pages (skeletons; steps 2, 3, 4, 5, 7 and 8 fill in the rest) ---------- */
+// The landing hero road, copied from landing() in the prototype: dawn to night, a dashed
+// lane line, and four small scenes - the last two with their lights on.
+const heroRoad = `<svg class="bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" x2="1"><stop offset="0" stop-color="#2b2a44"/><stop offset=".3" stop-color="#9a6a5e"/><stop offset=".55" stop-color="#b39a76"/><stop offset=".78" stop-color="#5b3242"/><stop offset="1" stop-color="#141220"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e0c0a" stop-opacity=".2"/><stop offset=".55" stop-color="#0e0c0a" stop-opacity=".55"/><stop offset="1" stop-color="#0e0c0a"/></linearGradient></defs>
+   <rect width="1600" height="900" fill="url(#lg1)"/><circle cx="1220" cy="250" r="190" fill="#ffd59a" opacity=".14"/><circle cx="1220" cy="250" r="30" fill="#fff1d6" opacity=".8"/>
+   <path d="M0 560 Q 200 500 400 545 T 800 530 T 1200 548 T 1600 520 V900 H0Z" fill="#1a1612"/><path d="M-20 760 C 300 640, 520 820, 820 700 S 1300 640, 1640 720" stroke="#d9c7a6" stroke-opacity=".22" stroke-width="34" fill="none"/>
+   <path d="M-20 760 C 300 640, 520 820, 820 700 S 1300 640, 1640 720" stroke="#d9a35b" stroke-opacity=".6" stroke-width="2" stroke-dasharray="10 14" fill="none"/>
+   <g transform="translate(250 560)">${mini('kampung', false)}</g><g transform="translate(700 545)">${mini('stall', false)}</g><g transform="translate(1150 552)">${mini('bus', true)}</g><g transform="translate(1450 530)">${mini('today', true)}</g>
+   <rect width="1600" height="900" fill="url(#lg2)"/></svg>`;
+
 function renderLanding() {
+  const start = () => toast('The family chat comes with step 3'); // step 3: openOrb({mode:'family'})
   $('#landing').innerHTML = `
-    <div class="page">
+    <div class="hero">${heroRoad}
       <div class="kick">Rooted · 家史 · an AI family historian</div>
       <h1>Before the stories are gone.</h1>
-      <p class="lead">Talk. Rooted chats with your family in the language they're comfortable with, listens like a friend, and turns every memory into a family film.</p>
-      <div class="row">
-        <button class="btn amb" id="lStart">Start your family →</button>
-        <button class="btn ghost" id="lSample">See a sample family</button>
+      <p class="sub">Just talk. Rooted chats with your family in the language they're comfortable with, listens like a friend, and turns every memory into a chapter of a film the whole family can watch.</p>
+      <div class="langs"><span>Hokkien</span><span>广东话</span><span>华语</span><span>Bahasa Melayu</span><span>தமிழ்</span><span>English</span><span>Manglish also can</span></div>
+      <div class="cta"><button class="btn amb" id="lStart">Start your family →</button><button class="btn ghost" id="lSample">See a sample family</button></div>
+    </div>
+    <div class="lsec"><div class="kick">How it works</div><h2>Three steps, no typing needed</h2>
+      <div class="steps3">
+        <div class="st3"><div class="n">1</div><b>Talk</b><p>Tap the mic. Rooted greets you first, finds out which language you're comfortable with, then chats with you like a Malaysian kawan: one question at a time.</p><div class="demo">"Wah, selling kuih at 5am? So hardworking leh. Which market was this ah?"</div></div>
+        <div class="st3"><div class="n">2</div><b>Rooted writes it</b><p>When it has enough, it says goodbye and writes the chapter: the year, the place, their own words, and English and BM translations.</p><div class="demo">c. 1961 · Pasar Besar Ipoh · "天还没亮就去卖kuih"</div></div>
+        <div class="st3"><div class="n">3</div><b>The family keeps it</b><p>Every person has their own page and life path. Open Ah Ma's page and pass her the phone: Rooted chats with her directly.</p><div class="demo">Ah Ma's page · 6 chapters, told by Ah Ma herself</div></div>
       </div>
-      ${S.cfg.supabaseUrl ? '<p class="lead" style="margin-top:26px"><a href="#" id="lSign">Sign in</a> if your family is already here.</p>' : ''}
+    </div>
+    <div class="lsec"><div class="kick">Why</div><h2>Most of us never asked</h2>
+      <p class="lead" style="max-width:720px;font-size:17px">Grandparents tell their stories in Hokkien or Cantonese; grandchildren reply in English. Voice notes sit in WhatsApp and nobody replays them. Rooted keeps their real words and makes them understandable to every generation.</p>
+      <div class="cta"><button class="btn amb" id="lStart2">Start your family →</button></div>
+      <p class="lead lfoot">Built for ILMUcode: Jom Bina. Please leave out IC numbers, bank and health details.${S.cfg.supabaseUrl ? ' <a href="#" id="lSign">Sign in</a> if your family is already here.' : ''}</p>
     </div>`;
-  $('#lStart').onclick = () => toast('The family chat comes with step 3'); // step 3: openOrb({mode:'family'})
+  $('#lStart').onclick = $('#lStart2').onclick = start;
   $('#lSample').onclick = async () => {
     await loadSampleFamily();
     go({ name: 'home', personId: null });
@@ -95,12 +115,15 @@ function renderHome() {
             <small>${chaptersOf(p.id).length} ${chaptersOf(p.id).length === 1 ? 'story' : 'stories'}${p.id === f?.meId ? ' · your page' : ''}</small>
           </button>`).join('')}
       </div>
+      <p class="lead" style="margin-top:34px"><a href="#" id="hAbout">What is Rooted?</a></p>
     </div>`;
   $('#home').querySelectorAll('.pcard').forEach(b => b.onclick = () => go({ name: 'person', personId: b.dataset.id }));
   const own = $('#hOwn');
   if (own) own.onclick = () => toast('The family chat comes with step 3');
   const hSign = $('#hSign');
   if (hSign) hSign.onclick = e => { e.preventDefault(); welcome(true); };
+  const hAbout = $('#hAbout');
+  if (hAbout) hAbout.onclick = () => go({ name: 'landing', personId: null });
 }
 
 function renderPerson() {

@@ -29,11 +29,14 @@ export function renderPath(pid) {
         <button role="tab" class="on" data-v="path">Life path</button>
         <button role="tab" data-v="film">Film</button>
       </div>
+      <div class="sp"></div>
+      <button class="btn amb sm" id="pAdd">+ Add a story</button>
     </div>
     <div class="pathv" id="pathv"><div class="pin" id="pin"></div></div>
     <div class="phead" id="phead"></div>
     <div class="phint" id="phint">Click a stop to watch that part of the film · drag or scroll to walk the path</div>`;
   $('#pBack', el).onclick = () => go({ name: 'home', personId: null });
+  $('#pAdd', el).onclick = () => import('./story.js').then(m => m.addStory({ personId: f.id }));
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => go(b.dataset.v === 'film' ? { name: 'film', personId: f.id } : { name: 'person', personId: f.id }));
   drawPath(f, L, H - 52, Wv, mob);
   // drag to scroll + wheel

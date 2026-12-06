@@ -346,11 +346,26 @@ const pron=()=>{const c=(F().call||'').toLowerCase();return /ma|nenek|paati|gran
 /* ---------- AI (Claude via the page; the real app uses ILMU) ---------- */
 let earphones=false;try{earphones=localStorage.getItem('rooted_ear')==='1'}catch(e){}
 let ai=null,dict=null,tts=null,voiceOn=false,voicePref=null,inputMode='talk';
-(async()=>{try{if(window.claude&&claude.use){const r=await Promise.all([claude.use('sample'),claude.use('dictation'),claude.use('tts')]);ai=r[0];dict=r[1];tts=r[2];
+(async()=>{try{
+  if (/^https?:$/.test(location.protocol)) {
+    try {
+      const cfg = await (await fetch('/api/config')).json();
+      if (cfg.ai?.scribe) {
+        let client;
+        if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+          await import('/vendor/supabase.js');
+          client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        }
+        const { createDictation } = await import('/js/prototype-dictation.js');
+        dict = createDictation(async () => client ? (await client.auth.getSession()).data.session?.access_token : null);
+      }
+    } catch { /* Standalone copies can still use artifact dictation. */ }
+  }
+  if(window.claude&&claude.use){const r=await Promise.all([claude.use('sample'),claude.use('dictation'),claude.use('tts')]);ai=r[0];dict=dict || r[1];tts=r[2];}
   if(dict){dict.onFinal(({text})=>{if(window.__dictFinal&&window.__dictFinal(text)!==false)return;const t=$('#raw');if(t){t.value+=(t.value&&!/\s$/.test(t.value)?' ':'')+text;}const p=$('#part');if(p)p.textContent=''});
    dict.onPartial(({text})=>{if(window.__dictPartial&&window.__dictPartial(text)!==false)return;const p=$('#part');if(p)p.textContent=text;const o=$('#orb');if(o){o.classList.add('bump');setTimeout(()=>o.classList.remove('bump'),180)}});
    dict.onState(({state,reason})=>{if(window.__dictState)window.__dictState(state,reason);const b=$('#mic');if(b){b.classList.toggle('on',state==='listening');b.textContent=state==='listening'?'■':'🎙'}})}
-  const m=$('#mic');if(m&&dict)m.hidden=false}}catch(e){}})();
+  const m=$('#mic');if(m&&dict)m.hidden=false}catch(e){}})();
 async function askJSON(prompt){if(!ai)throw new Error('offline');return await ai.json(prompt,{modelTier:'default'})}
 
 /* ---------- voice clips kept on this device (IndexedDB) ---------- */
@@ -490,7 +505,7 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
   if(e.key==='Enter'&&k>=0){cur=cs[k].i;setView('film')}});
 
 /* ---------- panels ---------- */
-const ov=$('#ov'),pane=$('#pane');const open=h=>{stop();pane.innerHTML=h;ov.scrollTop=0;ov.classList.add('on')};const close=()=>{ov.classList.remove('on');chatGen++;try{tts&&tts.stop()}catch(e){}};
+const ov=$('#ov'),pane=$('#pane');const open=h=>{stop();pane.innerHTML=h;ov.scrollTop=0;ov.classList.add('on')};const close=()=>{dict?.stop().catch(()=>{});ov.classList.remove('on');chatGen++;try{tts&&tts.stop()}catch(e){}};
 $('#x').onclick=close;addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))close()});
 
 /* --- add a story: a friendly chat by default; typed stories that are too thin turn into a chat --- */
@@ -603,11 +618,11 @@ function chat(opt={},seed=null){const f=opt.mode==='family'?SETUP:F(),gen=++chat
     buf=(buf+' '+t).trim();partial='';const p=$('#part');if(p)p.textContent=buf};
   window.__dictState=(st,reason)=>{if(gen!==chatGen)return;if(st!=='listening'&&call&&reason!=='stopped'){call=false;if(!ended){state='idle';draw()}}};
   function startCall(){if(!dict||call)return;
-    dict.start().then(()=>{}).catch(e=>{call=false;if(e&&e.code==='not_granted'){dict=null;inputMode='type'}state='idle';draw()});
+    dict.start().then(()=>{}).catch(e=>{call=false;if(gen!==chatGen)return;inputMode='type';state='idle';draw();const status=$('#ost');if(status)status.textContent=e.message || 'Microphone unavailable. Type your reply.'});
     call=true;try{speechSynthesis.getVoices()}catch(e){}
     clearInterval(loop);loop=setInterval(()=>{if(gen!==chatGen||ended){clearInterval(loop);return}
       // your turn ends after ~1.4 s of quiet
-      if(state==='listening'&&(buf||partial)&&Date.now()-heardAt>1400){const t=(buf+' '+partial).trim();buf='';partial='';msgs.push({role:'me',text:t});turn()}},200);
+      if(state==='listening'&&(dict?.scribe ? buf && !partial : buf||partial)&&Date.now()-heardAt>1400){const t=(buf+' '+partial).trim();buf='';partial='';msgs.push({role:'me',text:t});turn()}},200);
     if(state!=='speaking'&&!busy){state='listening';setLabel()}}
   function endCall(){clearInterval(loop);if(call){call=false;try{dict.stop().catch(()=>{})}catch(e){}}}
   function cutIn(){try{speechSynthesis.cancel()}catch(e){}shutUp();saying='';state='listening';caption='';setLabel()}
@@ -682,8 +697,8 @@ function pasteMode(opt={}){const f=F();chatGen++;
   <div class="row"><button class="btn amb" id="go">Arrange into chapters →</button><button class="btn ghost mic" id="mic" ${dict?'':'hidden'}>🎙</button>${f.sample||f.ch.length?'':'<button class="btn ghost" id="ex">Try an example</button>'}<button class="btn ghost" id="back">💬 Chat instead</button></div>`);
   const raw=$('#raw');raw.oninput=()=>draft=raw.value;
   const ex=$('#ex');if(ex)ex.onclick=()=>{raw.value=draft=EXAMPLE};
-  $('#back').onclick=()=>chat(opt);
-  $('#mic').onclick=()=>{if(!dict)return;if($('#mic').classList.contains('on')){dict.stop().catch(()=>{});return}dict.start().catch(e=>{if(e&&e.code==='not_granted')$('#mic').hidden=true})};
+  $('#back').onclick=()=>{dict?.stop().catch(()=>{});chat(opt)};
+  $('#mic').onclick=()=>{if(!dict)return;if($('#mic').classList.contains('on')){dict.stop().catch(()=>{});return}dict.start().catch(e=>{const part=$('#part');if(part)part.textContent=e.message || 'Could not start transcription.'})};
   $('#go').onclick=()=>{const t=raw.value.trim();if(!t)return raw.focus();draft='';try{dict&&dict.stop().catch(()=>{})}catch(e){}arrange(t,opt,'paste')}}
 
 async function arrange(text,opt,from,ctx={}){const f=F();

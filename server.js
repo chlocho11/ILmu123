@@ -27,6 +27,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   let p = path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  if (['/prototype', '/prototype/', '/prototype/index.html'].includes(url.pathname)) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    fs.createReadStream(path.join(root, 'prototype', 'index.html')).pipe(res);
+    return;
+  }
   let file = path.join(pub, p);
   if (!file.startsWith(pub)) { res.statusCode = 403; return res.end(); }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(pub, 'index.html');

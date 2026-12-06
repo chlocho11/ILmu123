@@ -28,7 +28,7 @@ export function storyChat(opts = {}) {
       ${canRecord() ? '<button class="rec" id="rec" aria-label="Record voice">🎙</button>' : ''}
       <textarea id="txt" placeholder="What did ${esc(displayName(p))} say?" rows="2" aria-label="Your answer"></textarea>
       <button class="send" id="send" aria-label="Send">↑</button></div>
-      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="meta" id="hint">${canRecord() ? (asrOn() ? 'Voice is transcribed by ILMU and kept for the film.' : 'Voice is kept for the film. Type what was said too.') : ''}</span>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="meta" id="hint">${canRecord() ? (asrOn() ? (S.cfg.ai?.scribe ? 'ElevenLabs transcribes your voice. The recording is kept for the film.' : 'Voice is transcribed by ILMU and kept for the film.') : 'Voice is kept for the film. Type what was said too.') : ''}</span>
       <button class="btn ghost sm" id="finish" disabled>Make it a chapter →</button></div></div>
     <p class="meta" style="margin-top:6px">Please leave out IC numbers, bank and health details.</p>`);
   const chatEl = $('#chat', pane), txt = $('#txt', pane);
@@ -57,13 +57,14 @@ export function storyChat(opts = {}) {
   const recBtn = $('#rec', pane);
   if (recBtn) recBtn.onclick = async () => {
     if (rec) {
-      const r = rec; rec = null; recBtn.classList.remove('on'); recBtn.textContent = '🎙';
-      const out = await r.stop(); if (out.ms < 700) return toast('That was very short. Hold on a little longer.');
+      if (busy) return;
+      const r = rec; rec = null; recBtn.disabled = true; recBtn.classList.remove('on'); recBtn.textContent = '🎙';
+      const out = await r.stop(); recBtn.disabled = false; if (out.ms < 700) return toast('That was very short. Hold on a little longer.');
       const clip = { ...out, url: URL.createObjectURL(out.blob), transcript: '' }; clips.push(clip);
       if (asrOn()) {
         $('#hint', pane).textContent = 'Transcribing...'; busy = true; draw(true);
         try {
-          clip.transcript = await transcribe(out.blob, out.ext, asrLang(p.language), [p.name, p.call_name, ...S.snap.people.map(x => x.call_name || x.name)].filter(Boolean).join(', '));
+          clip.transcript = out.transcript || await transcribe(out.blob, out.ext, asrLang(p.language), [p.name, p.call_name, ...S.snap.people.map(x => x.call_name || x.name)].filter(Boolean).join(', '));
           busy = false; $('#hint', pane).textContent = 'Check the words, then send.'; draw();
           txt.value = (txt.value ? txt.value + ' ' : '') + clip.transcript; txt.focus();
           txt.dataset.clip = clips.length - 1;
@@ -71,8 +72,22 @@ export function storyChat(opts = {}) {
       } else { txt.dataset.clip = clips.length - 1; $('#hint', pane).textContent = 'Voice kept. Type what was said, then send.'; txt.focus(); }
       return;
     }
-    try { rec = await startRecording(); recBtn.classList.add('on'); recBtn.textContent = '■'; $('#hint', pane).textContent = 'Recording... tap ■ to stop'; }
-    catch { toast('Microphone is blocked. Allow it in your browser settings.'); }
+    if (busy) return;
+    recBtn.disabled = true;
+    const hint = $('#hint', pane);
+    hint.textContent = 'Opening microphone...';
+    try { rec = await startRecording(null, text => { hint.textContent = text; });
+      if (!recBtn.isConnected || !$('#ov').classList.contains('on')) { rec.cancel(); rec = null; return; }
+      const watch = new MutationObserver(() => {
+        if (!recBtn.isConnected || !$('#ov').classList.contains('on') || !rec) {
+          watch.disconnect();
+          rec?.cancel();
+          rec = null;
+        }
+      });
+      watch.observe($('#ov'), { attributes: true, childList: true, subtree: true }); recBtn.classList.add('on'); recBtn.textContent = '■'; $('#hint', pane).textContent = 'Recording... tap ■ to stop'; }
+    catch { toast('Could not open the microphone. Check browser permissions.'); }
+    finally { recBtn.disabled = false; }
   };
   // a pending voice clip goes with the next sent message
   $('#send', pane).onclick = () => { if (busy) return; const ci = txt.dataset.clip; delete txt.dataset.clip; sendText(txt.value, ci != null ? clips[+ci] : null); };

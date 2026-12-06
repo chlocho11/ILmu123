@@ -61,6 +61,12 @@ AI_API_KEY=...
 **Vercel:** import the GitHub repo, add the same environment variables under Project Settings → Environment Variables, and deploy. `api/*.js` become serverless functions and `public/` is served as the site.
 **Any Node host** (Render, Railway, a VPS): `npm start`, with the variables set.
 
+## ElevenLabs transcription
+
+Set `ELEVENLABS_API_KEY` in the server environment and restart the server. With speech enabled, Story Chat and Elder Mode display live captions from Scribe v3 Live and keep the microphone recording for the film. If the live session fails, the completed recording goes to Scribe v3 for file transcription. Without this key, Rooted uses its existing ILMU speech configuration. ILMU continues to handle conversation and spoken replies.
+
+The voice-first prototype is available at `/prototype` on the same host. Its family and story calls use Scribe voice activity detection. If Supabase is configured, sign in through the main app first. Microphone access requires HTTPS or localhost. The browser sends audio to ElevenLabs using a single-use session token from Rooted. The server keeps the ElevenLabs API key private. Multilingual mode supports switching languages during a turn. Check recognition on the actual speaker before relying on dialect captions.
+
 ## Tests
 ```bash
 npm test                                     # API endpoints against a fake AI provider

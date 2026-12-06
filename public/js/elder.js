@@ -76,9 +76,16 @@ async function big() {
   if (state === 'idle') {
     stopSpeaking(); srText = '';
     try {
-      if (canRecord()) rec = await startRecording(l => $('#eBig')?.style.setProperty('--lv', Math.round(l * 30) + 'px'));
+      state = 'busy'; draw();
+      if (canRecord()) {
+        const button = $('#eBig');
+        const recording = await startRecording(l => $('#eBig')?.style.setProperty('--lv', Math.round(l * 30) + 'px'),
+          text => { const caption = $('.heard', el()); if (caption) caption.textContent = text; });
+        if (!isElder() || el().hidden || !button.isConnected) { recording.cancel(); return; }
+        rec = recording;
+      }
       if (!asrOn() && SR) { sr = new SR(); sr.lang = { zh: 'zh-CN', ms: 'ms-MY', en: 'en-GB' }[asrLang(teller()?.language)] || 'en-GB'; sr.continuous = true; sr.interimResults = false; sr.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) srText += e.results[i][0].transcript + ' '; }; try { sr.start(); } catch {} }
-      if (!rec && !sr) return toast('This browser cannot use the microphone');
+      if (!rec && !sr) { state = 'idle'; draw(); return toast('This browser cannot use the microphone'); }
       state = 'rec'; draw();
     } catch { toast('Please allow the microphone, then tap again'); state = 'idle'; draw(); }
     return;
@@ -87,8 +94,8 @@ async function big() {
     state = 'busy'; draw();
     const out = rec ? await rec.stop() : null; rec = null;
     if (sr) { try { sr.stop(); } catch {} await sleep(600); sr = null; }
-    let text = srText.trim();
-    if (out && out.ms > 700 && asrOn()) { try { text = await transcribe(out.blob, out.ext, asrLang(teller()?.language), [teller().name, teller().call_name].filter(Boolean).join(', ')); } catch { /* keep srText */ } }
+    let text = out?.transcript || srText.trim();
+    if (!text && out && out.ms > 700 && asrOn()) { try { text = await transcribe(out.blob, out.ext, asrLang(teller()?.language), [teller().name, teller().call_name].filter(Boolean).join(', ')); } catch { /* keep srText */ } }
     if (!text) { state = 'idle'; heard = ''; draw(); return speak('Sorry, I did not catch that. Please tap and try again.'); }
     if (out) clips.push({ ...out, transcript: text });
     heard = text; msgs.push({ role: 'user', content: text }); draw();

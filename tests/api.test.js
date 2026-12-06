@@ -25,7 +25,7 @@ before(async () => {
     if (req.url === '/v1/audio/speech') { res.setHeader('Content-Type', 'audio/mpeg'); return res.end(Buffer.from('ID3fake')); }
     res.statusCode = 404; res.end();
   }).listen(MOCK);
-  app = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: APP, AI_BASE_URL: `http://localhost:${MOCK}/v1`, AI_API_KEY: 'test-key', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }, stdio: 'pipe' });
+  app = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: APP, AI_BASE_URL: `http://localhost:${MOCK}/v1`, AI_API_KEY: 'test-key', ELEVENLABS_API_KEY: '', SPEECH_ENABLED: '1', SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }, stdio: 'pipe' });
   await new Promise(r => app.stdout.on('data', d => String(d).includes('running') && r()));
 });
 after(() => { app.kill(); mock.close(); });

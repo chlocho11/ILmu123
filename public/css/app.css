@@ -278,3 +278,24 @@ body.elder .lead{font-size:18px}
   .hero h1{text-wrap:wrap}
   .hero .langs span{font-size:12px;padding:4px 10px}
 }
+
+/* ---------- talk orb (02-talk-orb.md): one orb, like a voice call ---------- */
+.orbwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62vh;text-align:center;gap:18px}
+.orb{width:min(56vw,220px);height:min(56vw,220px);border-radius:50%;position:relative;background:radial-gradient(circle at 38% 32%,#fff3dc 0%,#f0c27f 26%,#c9873d 58%,#5a3417 100%);box-shadow:0 0 80px rgba(217,163,91,.35),inset -18px -22px 40px rgba(0,0,0,.35);animation:breathe 3.4s ease-in-out infinite;cursor:pointer;transition:filter .4s}
+.orb::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid rgba(217,163,91,.25);animation:ring 3.4s ease-in-out infinite}
+.orb.speaking{animation:talk .42s ease-in-out infinite alternate}
+.orb.listening{background:radial-gradient(circle at 38% 32%,#fff0ea 0%,#f6a58c 26%,#d4573c 60%,#5a1f12 100%);box-shadow:0 0 90px rgba(224,122,95,.45),inset -18px -22px 40px rgba(0,0,0,.35);animation:listen 1.2s ease-in-out infinite}
+.orb.listening.bump{transform:scale(1.07)}
+.orb.thinking,.orb.analysing{animation:think 2.4s linear infinite;filter:saturate(.7) brightness(.9)}
+@keyframes breathe{50%{transform:scale(1.04)}}@keyframes ring{50%{transform:scale(1.06);opacity:.4}}
+@keyframes talk{from{transform:scale(1)}to{transform:scale(1.09)}}@keyframes listen{50%{transform:scale(1.05)}}
+@keyframes think{0%{transform:rotate(0) scale(.96)}50%{transform:rotate(180deg) scale(1.02)}100%{transform:rotate(360deg) scale(.96)}}
+.orbstate{font:italic 500 24px "Cormorant Garamond",serif;color:#e9d9bd;min-height:1.3em}
+.orbcap{max-width:560px;color:var(--dim);font-size:15px;min-height:1.4em;font-family:"Noto Serif SC",Inter,serif}
+.orbtools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.orbtools button{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;color:var(--dim);min-height:38px}
+.langchips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 4px;justify-content:center}
+.langchips button{border:1px solid rgba(217,163,91,.45);border-radius:999px;padding:8px 14px;font-size:15px;background:rgba(217,163,91,.08);min-height:44px}
+.langchips button:hover{background:rgba(217,163,91,.2)}
+.rbtn{width:50px;height:50px;border-radius:50%;flex:none;border:1px solid var(--line);font-size:19px;display:grid;place-items:center;background:rgba(255,255,255,.04)}
+.rbtn.send{background:var(--amb);color:var(--bg);border-color:var(--amb)}

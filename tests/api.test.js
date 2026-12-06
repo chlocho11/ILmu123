@@ -77,3 +77,21 @@ test('tts returns audio', async () => {
   const r = await post('/api/tts', { text: 'Ah Ma, makan sudah?', language: 'ms' });
   assert.equal(r.headers.get('content-type'), 'audio/mpeg');
 });
+
+test('demo family can use the AI without signing in, until the demo limit', async () => {
+  // guard() directly, with Supabase "configured" so the cloud path is taken.
+  const { guard } = await import('../lib/guard.js');
+  process.env.SUPABASE_URL = 'https://example.invalid';
+  process.env.SUPABASE_ANON_KEY = 'anon';
+  let lastCode = null;
+  const res = code => ({ setHeader() {}, end() { lastCode = code; } });
+  const demo = { headers: { authorization: 'Bearer demo' }, socket: { remoteAddress: '127.0.0.9' } };
+  let out;
+  for (let i = 0; i < 60; i++) out = await guard(demo, res(200));
+  assert.ok(out);                                   // all 60 allowed requests pass
+  assert.equal(await guard(demo, res(429)), null);  // 61st is rate limited
+  // A real family still needs an account: no token at all is rejected.
+  assert.equal(await guard({ headers: {}, socket: { remoteAddress: '127.0.0.9' } }, res(401)), null);
+  process.env.SUPABASE_URL = '';
+  process.env.SUPABASE_ANON_KEY = '';
+});

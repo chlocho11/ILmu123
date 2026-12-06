@@ -3,11 +3,100 @@
 // window.claude calls became: /api/ai for the chat, Chloe's scribe for listening, /api/tts for speaking.
 import { $, esc, sleep, open, isOpen } from './util.js';
 import { S } from './state.js';
-import { aiOn, ttsOn, say, stopSpeaking } from './ai.js';
+import { aiOn, asrOn, ttsOn, say, stopSpeaking } from './ai.js';
 import { createDictation } from './prototype-dictation.js';
 
-let dict = null;
-try { if (S.cfg.ai?.scribe) dict = createDictation(async () => S.store.token?.()); } catch { /* typing still works */ }
+/* The mic, best of what this browser and server can do:
+   1. Chloe's Scribe live socket (needs ELEVENLABS_API_KEY) - full call behaviour
+   2. The browser's own SpeechRecognition - continuous, no key needed
+   3. A recorded turn sent to /api/transcribe (ILMU ASR) - one turn per tap
+   All expose: onPartial, onFinal, onState, start(), stop(); scribe/sr flag continuous. */
+const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+const getSR = () => { const C = SR(); if (!C) return null; try { const r = new C(); return r; } catch { return null; } };
+
+function createSR(onLang) {
+  let r = null, stopping = false;
+  const listeners = {};
+  // map the teller's chosen language to a locale the recogniser understands
+  const localeOf = l => { const t = String(l || '').toLowerCase();
+    if (/cantonese|yue/.test(t)) return 'zh-HK'; if (/mandarin|chinese|华|中文|国语|hokkien|hakka|teochew|福建|客家/.test(t)) return 'zh-CN';
+    if (/malay|melayu|bahasa|bm\b/.test(t)) return 'ms-MY';
+    if (/tamil|த/.test(t)) return 'ta-IN'; if (/english|manglish/.test(t)) return 'en-MY'; return 'en-MY'; };
+  return {
+    sr: true,
+    onPartial(fn) { listeners.partial = fn; },
+    onFinal(fn) { listeners.final = fn; },
+    onState(fn) { listeners.state = fn; },
+    stop() { stopping = true; try { r && r.stop(); } catch {} const s = r; r = null; listeners.state?.({ state: 'idle', reason: 'stopped' }); },
+    async start() {
+      if (r) return;
+      r = getSR(); if (!r) throw new Error('Speech recognition is not available in this browser. Type your reply.');
+      stopping = false;
+      r.lang = localeOf(onLang?.());
+      r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+      r.onresult = e => {
+        let interim = '', fin = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) fin += t; else interim += t;
+        }
+        if (interim) listeners.partial?.({ text: interim.trim() });
+        if (fin) listeners.final?.({ text: fin.trim() });
+      };
+      r.onerror = ({ error }) => {
+        if (error === 'no-speech' || error === 'aborted') return;
+        r = null; listeners.state?.({ state: 'idle', reason: 'error' });
+      };
+      r.onend = () => {
+        if (stopping) { r = null; return; }
+        // Chrome stops after silence: restart so the call stays open
+        setTimeout(() => { if (!stopping) { try { r && r.start(); } catch { r = null; listeners.state?.({ state: 'idle', reason: 'disconnected' }); } } }, 250);
+      };
+      await new Promise((res, rej) => { r.onerror = e => { r = null; rej(new Error(e.error === 'not-allowed' ? 'Microphone permission was blocked. Allow it, or type your reply.' : 'Speech recognition stopped. Type your reply, or tap again.')); }; try { r.start(); listeners.state?.({ state: 'listening' }); res(); } catch (e) { rej(e); } });
+    },
+  };
+}
+
+// One recorded turn, sent to /api/transcribe. Push-to-talk: the mic runs until they tap again.
+function createASR() {
+  const listeners = {};
+  let session = null;
+  const busy = () => !!session;
+  return {
+    onPartial(fn) { listeners.partial = fn; },   // no live text; recorder.js only gives levels
+    onFinal(fn) { listeners.final = fn; },
+    onState(fn) { listeners.state = fn; },
+    get busy() { return busy(); },
+    async start() {
+      if (busy()) return;
+      const { startRecording } = await import('./recorder.js');
+      try {
+        session = await startRecording(null, null);
+        listeners.state?.({ state: 'listening' });
+      } catch (e) { session = null; throw new Error(e.message || 'Microphone unavailable. Type your reply.'); }
+    },
+    async stop() {
+      const s = session; session = null;
+      if (!s) { listeners.state?.({ state: 'idle', reason: 'stopped' }); return; }
+      listeners.state?.({ state: 'idle', reason: 'thinking' });
+      let text = (await s.stop()).transcript || '';
+      const blob = s.blob && s.blob.size ? s.blob : null;   // scribe path already returned the transcript
+      if (!text && blob) {
+        const { transcribe } = await import('./ai.js');
+        try { text = await transcribe(blob, s.ext || 'webm'); } catch { text = ''; }
+      }
+      if (text) listeners.final?.({ text: text.trim() });
+      else listeners.state?.({ state: 'idle', reason: 'empty' });
+    },
+  };
+}
+
+function pickDictation(onLang) {
+  try { if (S.cfg.ai?.scribe) { const d = createDictation(async () => S.store.token?.()); d.kind = 'scribe'; return d; } } catch {}
+  if (getSR()) { const d = createSR(onLang); d.kind = 'sr'; return d; }
+  if (asrOn()) { const d = createASR(); d.kind = 'asr'; return d; }
+  return null;
+}
 
 let earphones = false; try { earphones = localStorage.getItem('rooted_ear') === '1'; } catch {}
 let voiceOn = null; // null = default on; remembers the user's toggle within the visit
@@ -49,7 +138,8 @@ async function askOrb(opt, msgs) {
   const teller = opt.mode === 'family'
     ? { talkLang: opt.teller?.talkLang || '' }
     : { call: opt.teller?.call, name: opt.teller?.name, born: opt.teller?.born, place: opt.teller?.place, talkLang: opt.teller?.talkLang, isMe: opt.teller?.isMe };
-  const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'orb', mode: opt.mode, teller, known: opt.known || [], messages: msgs.filter(m => !m.greet), gap: opt.gap || null, today: !!opt.today, storyTitle: opt.story?.title || '' }) });
+  const { orbHeaders } = await import('./ai.js');
+  const r = await fetch('/api/ai', { method: 'POST', headers: await orbHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ task: 'orb', mode: opt.mode, teller, known: opt.known || [], messages: msgs.filter(m => !m.greet), gap: opt.gap || null, today: !!opt.today, storyTitle: opt.story?.title || '' }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'ai_failed');
   return r.json();
 }
@@ -62,11 +152,13 @@ function chat(opt = {}, seed = null, onDoneArg = null) {
   let msgs = seed ? seed.slice() : [], busy = false, ended = false, state = 'idle', caption = '', showLog = false;
   let call = false, buf = '', partial = '', heardAt = 0, saying = '', loop = null, quietUntil = 0; // call = the microphone stays open the whole time
   if (voiceOn === null) voiceOn = true;
-  const inputMode = dict ? 'talk' : 'type';
+  const dict = pickDictation(() => f.talkLang);
+  const pushToTalk = dict?.kind === 'asr';   // recorded turn: tap to start, tap again to send
+  let inputMode = dict ? 'talk' : 'type';
   const needLang = !f.talkLang && !seed;
   if (needLang) msgs.push({ role: 'ai', text: GREET(name).map(g => g[0]).join(' '), greet: true });
 
-  const label = () => ({ speaking: call ? (earphones ? 'Rooted is talking... just talk to cut in' : 'Rooted is talking... tap the circle to cut in') : 'Rooted is talking...', listening: call ? 'Listening... just talk' : 'Listening...', thinking: 'Hmm, let me think ah...', analysing: 'Analysing your story... wait a minute ah', idle: inputMode === 'talk' ? (call ? 'Your turn, just talk' : 'Tap the circle once to start the call') : 'Type your reply below' })[state];
+  const label = () => ({ speaking: call ? (earphones ? 'Rooted is talking... just talk to cut in' : 'Rooted is talking... tap the circle to cut in') : 'Rooted is talking...', listening: pushToTalk ? 'Listening... tap again when done' : call ? 'Listening... just talk' : 'Listening...', thinking: 'Hmm, let me think ah...', analysing: 'Analysing your story... wait a minute ah', idle: inputMode === 'talk' ? (call ? (pushToTalk ? 'Tap to talk, tap again to send' : 'Your turn, just talk') : 'Tap the circle once to start the call') : 'Type your reply below' })[state];
   const setLabel = () => { const o = $('#orb'), l = $('#ost'); if (o) o.className = 'orb ' + state; if (l) l.textContent = label(); };
 
   // ---- the live call: one tap opens the mic, then it never needs tapping again ----
@@ -75,19 +167,21 @@ function chat(opt = {}, seed = null, onDoneArg = null) {
       if (state === 'speaking' || Date.now() < quietUntil) { if (!earphones || isEcho(text, saying)) return; cutIn(); }
       heardAt = Date.now();
       partial = text; const p = $('#part'); if (p && state !== 'speaking') p.textContent = (buf + ' ' + text).trim(); const o = $('#orb'); if (o) { o.classList.add('bump'); setTimeout(() => o.classList.remove('bump'), 180); } });
-    dict.onFinal(({ text }) => { if (gen !== chatGen) return; if ((state === 'speaking' || Date.now() < quietUntil) && (!earphones || isEcho(text, saying))) return; heardAt = Date.now();
-      buf = (buf + ' ' + text).trim(); partial = ''; const p = $('#part'); if (p) p.textContent = buf; });
-    dict.onState(({ state: st, reason }) => { if (gen !== chatGen) return; if (st !== 'listening' && call && reason !== 'stopped') { call = false; if (!ended) { state = 'idle'; draw(); } } });
+    dict.onFinal(({ text }) => { if (gen !== chatGen || ended) return; if ((state === 'speaking' || Date.now() < quietUntil) && (!earphones || isEcho(text, saying))) return; heardAt = Date.now();
+      buf = (buf + ' ' + text).trim(); partial = ''; const p = $('#part'); if (p) p.textContent = buf;
+      if (pushToTalk) { const t = buf; buf = ''; partial = ''; msgs.push({ role: 'me', text: t }); turn(); } });
+    dict.onState(({ state: st, reason }) => { if (gen !== chatGen) return; if (st !== 'listening' && call && reason !== 'stopped') { call = false; if (!ended) { state = 'idle'; draw(); } } if (reason === 'empty' && !ended && !busy) { state = 'idle'; draw(); } });
   }
   function startCall() {
     if (!dict || call) return;
     dict.start().then(() => {}).catch(e => { call = false; if (gen !== chatGen) return; state = 'idle'; draw(); const status = $('#ost'); if (status) status.textContent = e.message || 'Microphone unavailable. Type your reply.'; });
     call = true;
     clearInterval(loop); loop = setInterval(() => { if (gen !== chatGen || ended) { clearInterval(loop); return; }
-      // your turn ends after ~1.4 s of quiet
-      if (state === 'listening' && (dict?.scribe ? buf && !partial : buf || partial) && Date.now() - heardAt > 1400) { const t = (buf + ' ' + partial).trim(); buf = ''; partial = ''; msgs.push({ role: 'me', text: t }); turn(); } }, 200);
+      // your turn ends after ~1.4 s of quiet (live mics only; push-to-talk sends on the second tap)
+      if (!pushToTalk && state === 'listening' && (dict?.scribe ? buf && !partial : buf || partial) && Date.now() - heardAt > 1400) { const t = (buf + ' ' + partial).trim(); buf = ''; partial = ''; msgs.push({ role: 'me', text: t }); turn(); } }, 200);
     if (state !== 'speaking' && !busy) { state = 'listening'; setLabel(); }
   }
+  function endTurn() { if (!dict || !call) return; call = false; dict.stop().catch(() => {}); setLabel(); }
   function endCall() { clearInterval(loop); if (call) { call = false; try { dict.stop().catch(() => {}); } catch {} } }
 
   function cutIn() { stopSpeaking(); saying = ''; state = 'listening'; caption = ''; setLabel(); }
@@ -137,6 +231,7 @@ function chat(opt = {}, seed = null, onDoneArg = null) {
     const lg = $('#lg'); if (lg) lg.onclick = () => { f.talkLang = ''; opt.onTalkLang?.(''); cutIn(); msgs = [{ role: 'ai', text: GREET(name).map(g => g[0]).join(' '), greet: true }]; greet(); };
     const ear = $('#ear'); if (ear) ear.onclick = () => { earphones = !earphones; try { localStorage.setItem('rooted_ear', earphones ? '1' : '0'); } catch {} draw(); };
     const vo = $('#vo'); if (vo) vo.onclick = () => { voiceOn = !voiceOn; if (!voiceOn && state === 'speaking') cutIn(); draw(); };
+    const md = $('#mode'); if (md) md.onclick = () => { if (inputMode === 'talk') { endCall(); inputMode = 'type'; } else { inputMode = 'talk'; startCall(); } if (state === 'listening' || state === 'idle') state = call ? 'listening' : 'idle'; draw(); };
     const lgb = $('#log'); if (lgb) lgb.onclick = () => { showLog = !showLog; draw(); };
     const w = $('#wrap'); if (w) w.onclick = () => finish(opt.mode === 'family' ? 'Okay okay, thank you ah! Let me draw your family tree now.' : `Okay ${name}, thank you ah for sharing all this! I go write it into your story now.`);
     const raw = $('#raw'); if (raw) { raw.focus(); raw.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); } }; $('#send').onclick = send; }
@@ -144,6 +239,11 @@ function chat(opt = {}, seed = null, onDoneArg = null) {
   function tapOrb() {
     if (ended) return;
     if (inputMode === 'type') { const r = $('#raw'); if (r) r.focus(); return; }
+    if (pushToTalk) {   // tap-to-record: the second tap stops and sends the turn
+      if (call) { endTurn(); return; }
+      if (state === 'speaking') cutIn();
+      startCall(); return;
+    }
     if (!call) { startCall(); if (state === 'speaking') cutIn(); return; }
     if (state === 'speaking') return cutIn();
     if (state === 'listening' && (buf || partial)) heardAt = 0;   // tap while talking = "I'm done", send now

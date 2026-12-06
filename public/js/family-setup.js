@@ -6,7 +6,7 @@ import { saveFamily } from './state.js';
 import { openOrb, LANGS } from './orb.js';
 import { genOf } from './kin.js';
 import { go } from './app.js';
-import { aiOn } from './ai.js';
+import { aiOn, orbHeaders } from './ai.js';
 
 export function startFamilyChat() {
   const setup = { id: '__setup', call: '', name: '', born: null, talkLang: '' };
@@ -26,7 +26,7 @@ async function buildFamily(transcript, setup, ctx) {
   let t = null;
   if (aiOn()) {
     try {
-      const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'tree', transcript }) });
+      const r = await fetch('/api/ai', { method: 'POST', headers: await orbHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ task: 'tree', transcript }) });
       if (r.ok) t = await r.json();
     } catch { t = null; }
   }

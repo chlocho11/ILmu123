@@ -4,8 +4,12 @@ import { S } from './state.js';
 
 async function headers(extra = {}) {
   const t = await S.store.token?.();
-  return { ...(t ? { Authorization: 'Bearer ' + t } : {}), ...extra };
+  // Signed in: use the session token. On the local store with the sample family open,
+  // send the demo marker so the server lets the demo use the AI without an account.
+  const demo = !t && S.store?.mode === 'local' && S.family?.sample ? 'demo' : null;
+  return { ...((t || demo) ? { Authorization: 'Bearer ' + (t || demo) } : {}), ...extra };
 }
+export async function orbHeaders(extra = {}) { return headers(extra); }
 export const aiOn = () => !!S.cfg?.ai?.chat;
 export const asrOn = () => !!S.cfg?.ai?.asr;
 export const ttsOn = () => !!S.cfg?.ai?.tts;

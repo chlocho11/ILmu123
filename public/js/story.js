@@ -5,7 +5,7 @@ import { $, esc, open, close, uid, ylab } from './util.js';
 import { S, refresh, person, chaptersOf, displayName } from './state.js';
 import { svgScene, SCENES } from './scenes.js';
 import { openOrb } from './orb.js';
-import { aiOn } from './ai.js';
+import { aiOn, orbHeaders } from './ai.js';
 import { go } from './app.js';
 import { redrawPath } from './path.js';
 
@@ -53,7 +53,7 @@ async function arrange(text, opt, from, ctx = {}) {
   let res, used = 'ai';
   try {
     if (!aiOn()) throw 0;
-    const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'arrange', teller: { call: f.call, name: f.name, born: f.born, place: f.place, language: f.talkLang }, known: known(f.id), transcript: text, people: [], gap: opt.gap || null }) });
+    const r = await fetch('/api/ai', { method: 'POST', headers: await orbHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ task: 'arrange', teller: { call: f.call, name: f.name, born: f.born, place: f.place, language: f.talkLang }, known: known(f.id), transcript: text, people: [], gap: opt.gap || null }) });
     if (!r.ok) throw 0;
     const j = await r.json();
     if (!j || !Array.isArray(j.chapters) || !j.chapters.length) throw 0;

@@ -10,6 +10,7 @@ import { mini } from './scenes.js';
 import { startFamilyChat } from './family-setup.js';
 import { renderHome } from './people.js';
 import { renderPath } from './path.js';
+import { renderFilm } from './film.js';
 
 /* ---------- routing ---------- */
 function parseHash() {
@@ -107,22 +108,14 @@ function renderPerson() {
   renderPath(p.id);
 }
 
-function renderFilm() {
+function renderFilmPage() {
   const p = person(S.route.personId);
   if (!p) return go({ name: 'home', personId: null });
-  const n = chaptersOf(p.id).length;
-  $('#film').innerHTML = `
-    <div class="page">
-      <div class="kick">The film of ${esc(displayName(p))} · ${n} ${n === 1 ? 'chapter' : 'chapters'}</div>
-      <h1>Coming in step 7</h1>
-      <p class="lead">The full-screen film plays each chapter as a scene with subtitles and their voice.</p>
-      <button class="btn ghost sm" id="fBack">← Back to ${esc(displayName(p))}'s life path</button>
-    </div>`;
-  $('#fBack').onclick = () => go({ name: 'person', personId: p.id });
+  renderFilm(p.id);
 }
 
 function render() {
-  const pages = { landing: renderLanding, home: renderHome, person: renderPerson, film: renderFilm };
+  const pages = { landing: renderLanding, home: renderHome, person: renderPerson, film: renderFilmPage };
   if (S.route.name === 'home' && !S.family) S.route = { name: 'landing', personId: null };
   const cur = ['landing', 'home', 'person', 'film'].includes(S.route.name) ? S.route.name : 'landing';
   ['landing', 'home', 'person', 'film'].forEach(id => { $('#' + id).hidden = id !== cur; });

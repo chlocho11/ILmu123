@@ -8,6 +8,7 @@ import { localStore, cloudStore } from './store.js';
 import { welcome, familyGate } from './auth.js';
 import { mini } from './scenes.js';
 import { startFamilyChat } from './family-setup.js';
+import { renderHome } from './people.js';
 
 /* ---------- routing ---------- */
 function parseHash() {
@@ -99,34 +100,6 @@ function renderLanding() {
   if (sign) sign.onclick = e => { e.preventDefault(); welcome(true); };
 }
 
-function renderHome() {
-  const f = S.family;
-  const people = peopleInTree();
-  $('#home').innerHTML = `
-    <div class="page">
-      <div class="kick">${isSample() ? 'Sample family · made up for the demo' : 'Your family'}</div>
-      <h1>${esc(f?.name || 'Your family')}</h1>
-      ${isSample() ? `<div class="row"><button class="btn ghost" id="hOwn">Start my own family</button></div>` : ''}
-      ${S.store.mode === 'local' && S.cfg.supabaseUrl ? '<p class="lead" style="margin-top:18px"><a href="#" id="hSign">Sign in</a> to save this family online and share it with relatives.</p>' : ''}
-      <div class="cards">
-        ${people.map(p => `
-          <button class="pcard" data-id="${esc(p.id)}">
-            <b>${esc(displayName(p))}</b>
-            <span>${esc(p.name !== p.call ? p.name : '')} ${p.born ? '· b. ' + p.born : ''}</span>
-            <small>${chaptersOf(p.id).length} ${chaptersOf(p.id).length === 1 ? 'story' : 'stories'}${p.id === f?.meId ? ' · your page' : ''}</small>
-          </button>`).join('')}
-      </div>
-      <p class="lead" style="margin-top:34px"><a href="#" id="hAbout">What is Rooted?</a></p>
-    </div>`;
-  $('#home').querySelectorAll('.pcard').forEach(b => b.onclick = () => go({ name: 'person', personId: b.dataset.id }));
-  const own = $('#hOwn');
-  if (own) own.onclick = () => startFamilyChat();
-  const hSign = $('#hSign');
-  if (hSign) hSign.onclick = e => { e.preventDefault(); welcome(true); };
-  const hAbout = $('#hAbout');
-  if (hAbout) hAbout.onclick = () => go({ name: 'landing', personId: null });
-}
-
 function renderPerson() {
   const p = person(S.route.personId);
   if (!p) return go({ name: 'home', personId: null });
@@ -167,6 +140,7 @@ function renderFilm() {
 
 function render() {
   const pages = { landing: renderLanding, home: renderHome, person: renderPerson, film: renderFilm };
+  if (S.route.name === 'home' && !S.family) S.route = { name: 'landing', personId: null };
   const cur = ['landing', 'home', 'person', 'film'].includes(S.route.name) ? S.route.name : 'landing';
   ['landing', 'home', 'person', 'film'].forEach(id => { $('#' + id).hidden = id !== cur; });
   pages[cur]();

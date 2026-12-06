@@ -6,6 +6,8 @@
 
 Built for **ILMUcode: Jom Bina** (YTL AI Labs, Dec 2026). It uses ILMU for chat, speech-to-text and text-to-speech.
 
+**Building with ILMUcode?** Start with [`AGENTS.md`](AGENTS.md), then follow [`ilmu/README.md`](ilmu/README.md): one prompt per page, in order. The finished UX to copy is [`prototype/index.html`](prototype/index.html).
+
 ## What it does
 
 | Feature | How it works |

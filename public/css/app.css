@@ -299,3 +299,12 @@ body.elder .lead{font-size:18px}
 .langchips button:hover{background:rgba(217,163,91,.2)}
 .rbtn{width:50px;height:50px;border-radius:50%;flex:none;border:1px solid var(--line);font-size:19px;display:grid;place-items:center;background:rgba(255,255,255,.04)}
 .rbtn.send{background:var(--amb);color:var(--bg);border-color:var(--amb)}
+
+/* ---------- family tree check (03-start-your-family.md) ---------- */
+.genlab{text-align:center;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-top:26px}
+.sumcard{border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0;display:grid;grid-template-columns:96px 1fr;gap:14px;background:rgba(255,255,255,.02)}
+.sumcard .vig{--vs:96px}
+.sumcard .g2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px}
+.sumcard input,.sumcard textarea{font-size:15px;padding:8px 10px}
+.sumcard textarea{min-height:90px;font:italic 500 18px "Cormorant Garamond",serif}
+@media (max-width:640px){.sumcard{grid-template-columns:1fr}.sumcard .g2{grid-template-columns:1fr}}

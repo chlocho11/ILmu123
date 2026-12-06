@@ -56,7 +56,8 @@ async function askOrb(opt, msgs) {
 
 let chatGen = 0;
 export const openOrb = chat;
-function chat(opt = {}, seed = null, onDone = null) {
+function chat(opt = {}, seed = null, onDoneArg = null) {
+  const onDone = opt.onDone || onDoneArg;
   const f = opt.teller || {}, gen = ++chatGen, name = f.call || f.name || '';
   let msgs = seed ? seed.slice() : [], busy = false, ended = false, state = 'idle', caption = '', showLog = false;
   let call = false, buf = '', partial = '', heardAt = 0, saying = '', loop = null, quietUntil = 0; // call = the microphone stays open the whole time

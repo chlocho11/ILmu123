@@ -2,13 +2,14 @@
 import { send, readJSON, allow } from '../lib/http.js';
 import { guard } from '../lib/guard.js';
 import { chat, aiReady } from '../lib/ai.js';
-import { followupMessages, arrangeMessages, portraitMessages, orbMessages, cleanFollowup, cleanArrange, cleanPortrait, cleanOrb } from '../lib/prompts.js';
+import { followupMessages, arrangeMessages, portraitMessages, orbMessages, treeMessages, cleanFollowup, cleanArrange, cleanPortrait, cleanOrb, cleanTree } from '../lib/prompts.js';
 
 const TASKS = {
   followup: { build: followupMessages, clean: cleanFollowup, maxTokens: 500, temperature: 0.6 },
   arrange: { build: arrangeMessages, clean: cleanArrange, maxTokens: 3500, temperature: 0.3 },
   portrait: { build: portraitMessages, clean: cleanPortrait, maxTokens: 900, temperature: 0.4 },
   orb: { build: orbMessages, clean: cleanOrb, maxTokens: 500, temperature: 0.7 },
+  tree: { build: treeMessages, clean: cleanTree, maxTokens: 1500, temperature: 0.2 },
 };
 
 export default async function handler(req, res) {

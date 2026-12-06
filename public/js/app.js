@@ -7,7 +7,7 @@ import { S, on, refresh, person, isSample, chaptersOf, peopleInTree, displayName
 import { localStore, cloudStore } from './store.js';
 import { welcome, familyGate } from './auth.js';
 import { mini } from './scenes.js';
-import { openOrb } from './orb.js';
+import { startFamilyChat } from './family-setup.js';
 
 /* ---------- routing ---------- */
 function parseHash() {
@@ -69,7 +69,7 @@ const heroRoad = `<svg class="bg" viewBox="0 0 1600 900" preserveAspectRatio="xM
    <rect width="1600" height="900" fill="url(#lg2)"/></svg>`;
 
 function renderLanding() {
-  const start = () => openOrb({ mode: 'family', teller: {}, onDone: (t) => toast('The tree check page comes with step 3: ' + t.slice(0, 40)) });
+  const start = () => startFamilyChat();
   $('#landing').innerHTML = `
     <div class="hero">${heroRoad}
       <div class="kick">Rooted · 家史 · an AI family historian</div>
@@ -120,7 +120,7 @@ function renderHome() {
     </div>`;
   $('#home').querySelectorAll('.pcard').forEach(b => b.onclick = () => go({ name: 'person', personId: b.dataset.id }));
   const own = $('#hOwn');
-  if (own) own.onclick = () => openOrb({ mode: 'family', teller: {}, onDone: (t) => toast('The tree check page comes with step 3: ' + t.slice(0, 40)) });
+  if (own) own.onclick = () => startFamilyChat();
   const hSign = $('#hSign');
   if (hSign) hSign.onclick = e => { e.preventDefault(); welcome(true); };
   const hAbout = $('#hAbout');

@@ -15,11 +15,13 @@ before(async () => {
       const sys = body.messages[0].content;
       const content = sys.includes('Turn an interview')
         ? '```json\n{"chapters":[{"year":"1962","title":"Fifteen at the tin mine","scene":"factory","original":"I was 15","en":"I was 15","ms":"Saya 15","summary":"He worked at the mine.","people":[{"mention":"my mother","match_id":null,"name":"his mother","relation":"parent"},"Ah Hock"],"ask":["What did you eat?"]}],"traits":[{"zh":"勤劳","en":"Hardworking","why":"Worked at 15","chapter":0}]}\n```'
-        : sys.includes('story-keeper')
-          ? '{"reply":"Wah, selling kuih every morning ah? Which market was it leh?","done":false,"understood":"She sold kuih at the market.","lang":"English"}'
-          : sys.includes('character traits the stories')
-            ? '{"line":"A quiet, hardworking man.","traits":[{"zh":"勤劳","en":"Hardworking","why":"x","story_id":"s1"}]}'
-            : '{"reply":"Tin mine at 15, wah. Which town was the mine in?","ready":false,"understood":"He worked at a tin mine at 15.","missing":["where"]}';
+        : sys.includes("build the user's family tree")
+          ? '{"family":"The Lim family","me":{"name":"Sam","call":"Sam"},"people":[{"call":"Ah Ma","name":"Lim Siew Lan","zh":"林秀兰","born":1945,"rel":"Grandmother","side":"father\'s side"},{"call":"Ah Kong","rel":"Made-up relation","born":"not a year"}]}'
+          : sys.includes('story-keeper')
+            ? '{"reply":"Wah, selling kuih every morning ah? Which market was it leh?","done":false,"understood":"She sold kuih at the market.","lang":"English"}'
+            : sys.includes('character traits the stories')
+              ? '{"line":"A quiet, hardworking man.","traits":[{"zh":"勤劳","en":"Hardworking","why":"x","story_id":"s1"}]}'
+              : '{"reply":"Tin mine at 15, wah. Which town was the mine in?","ready":false,"understood":"He worked at a tin mine at 15.","missing":["where"]}';
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify({ choices: [{ message: { content } }] }));
     }
@@ -58,6 +60,12 @@ test('unknown task is rejected', async () => {
 test('orb chat talks to the elder directly, one question', async () => {
   const j = await (await post('/api/ai', { task: 'orb', mode: 'story', teller: { call: 'Ah Ma', name: 'Tan Siew Lan', born: 1945, place: 'Ipoh' }, known: [], messages: [{ role: 'me', text: 'I sell kuih at the market' }] })).json();
   assert.match(j.reply, /Which market/); assert.equal(j.done, false); assert.equal(j.lang, 'English');
+});
+test('tree cleans relations, years and drops unknown rels to a default', async () => {
+  const j = await (await post('/api/ai', { task: 'tree', transcript: 'chat here' })).json();
+  assert.equal(j.family, 'The Lim family'); assert.equal(j.me.name, 'Sam');
+  assert.equal(j.people[0].rel, 'Grandmother'); assert.equal(j.people[0].born, 1945);
+  assert.equal(j.people[1].rel, 'Cousin'); assert.equal(j.people[1].born, null);
 });
 test('transcribe forwards audio as multipart with the ILMU model', async () => {
   const r = await post('/api/transcribe', Buffer.from('fakeaudio'), { 'Content-Type': 'application/octet-stream', 'x-filename': 'a.webm', 'x-language': 'zh' });

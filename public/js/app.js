@@ -9,6 +9,7 @@ import { welcome, familyGate } from './auth.js';
 import { mini } from './scenes.js';
 import { startFamilyChat } from './family-setup.js';
 import { renderHome } from './people.js';
+import { renderPath } from './path.js';
 
 /* ---------- routing ---------- */
 function parseHash() {
@@ -103,25 +104,7 @@ function renderLanding() {
 function renderPerson() {
   const p = person(S.route.personId);
   if (!p) return go({ name: 'home', personId: null });
-  const n = chaptersOf(p.id).length;
-  $('#person').innerHTML = `
-    <div class="page">
-      <div class="row" style="margin-bottom:22px">
-        <button class="btn ghost sm" id="pBack">← Family</button>
-        <div class="seg" role="tablist">
-          <button role="tab" class="${S.route.name === 'person' ? 'on' : ''}" data-v="path">Life path</button>
-          <button role="tab" class="${S.route.name === 'film' ? 'on' : ''}" data-v="film">Film</button>
-        </div>
-      </div>
-      <div class="kick">${p.id === S.family?.meId ? 'Your page' : esc(displayName(p)) + "'s page"} · ${n} ${n === 1 ? 'chapter' : 'chapters'}</div>
-      <h1>The Life of ${esc(displayName(p))}</h1>
-      <p class="lead">${esc(p.name)}${p.born ? ' · born ' + p.born : ''}${p.zh ? ' · ' + esc(p.zh) : ''}</p>
-      <p class="lead">The life path and its chapter stops are step 5.</p>
-    </div>`;
-  $('#pBack').onclick = () => go({ name: 'home', personId: null });
-  $('#person').querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
-    go(b.dataset.v === 'film' ? { name: 'film', personId: p.id } : { name: 'person', personId: p.id });
-  });
+  renderPath(p.id);
 }
 
 function renderFilm() {
@@ -143,6 +126,7 @@ function render() {
   if (S.route.name === 'home' && !S.family) S.route = { name: 'landing', personId: null };
   const cur = ['landing', 'home', 'person', 'film'].includes(S.route.name) ? S.route.name : 'landing';
   ['landing', 'home', 'person', 'film'].forEach(id => { $('#' + id).hidden = id !== cur; });
+  document.body.classList.toggle('path', cur === 'person');
   pages[cur]();
   document.body.dataset.page = cur;
 }

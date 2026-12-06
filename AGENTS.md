@@ -23,6 +23,7 @@ Built for ILMUcode: Jom Bina (YTL AI Labs). Submissions close 8 Dec 2026, 12pm. 
   - Chat: `ilmu-mini-v3.3`.
   - Speech to text: `ilmu-asr-v4.2`.
   - Text to speech: `ilmu-tts-v2.1`. It supports `ref_audio` voice cloning.
+  - Live transcription (teammate Chloe's work): ElevenLabs Scribe in `lib/scribe.js`, `api/scribe-token.js`, `public/js/scribe.js` and `public/js/scribe-pcm.js`. It is used when `ELEVENLABS_API_KEY` is set, otherwise the app falls back to ILMU ASR. Keep both.
 - Database: Supabase, schema in `supabase/schema.sql`, with row level security. Without keys, the app runs in demo mode with `LocalStore` in the browser.
 - Run: `npm start`, then open http://localhost:3000.
 - Tests: `npm test` for the API, and `tests/e2e.py` (Playwright) for the browser.
@@ -43,10 +44,12 @@ Built for ILMUcode: Jom Bina (YTL AI Labs). Submissions close 8 Dec 2026, 12pm. 
 | `public/css/app.css` | All styles. Follow `ilmu/design.md`. |
 
 ## Rules
+- **Never delete these files.** Other parts of the app or teammates depend on them: `public/js/auth.js` (sign in and the family invite code), `ai.js`, `recorder.js`, `elder.js`, `scribe.js`, `scribe-pcm.js`, `prototype-dictation.js`, everything in `api/`, `lib/` and `supabase/`, and `prototype/`. Change them if the step needs it, but do not remove them.
+- **Never commit** `.env`, `.bat` files, or anything in `_patches/`.
 - **One page per task.** Build only what the current `ilmu/NN-*.md` file asks for. Do not restyle or rewrite other pages.
 - **Plan first.** Use plan mode, list the files you will touch, then build.
 - **Never break what works.** Before finishing, run `npm start` and click through: landing, then home, then a person, then their life path and film. Fix anything you broke.
-- **Commit one function at a time.** Use a clear message, e.g. `Add family tree check page`. Never commit `.env`.
+- **Commit one function at a time, then push.** Use a clear message, e.g. `Add family tree check page`, then `git push`. Do not add co-author lines to commit messages.
 - **Secrets stay on the server.** `ILMU_API_KEY` and the Supabase service key are read only in `lib/env.js`. The browser never sees them.
 - **Every AI call has a fallback.** If ILMU fails or there is no key, use the simple scripted questions and rule-based guesses, so the demo never dead-ends.
 - **Mobile first.** It must work on a 390px wide phone with big tap targets. Test both phone and desktop.

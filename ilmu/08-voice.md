@@ -3,6 +3,8 @@
 Swap the browser voice in the talk orb (step 2) and the film (step 7) for ILMU, so it sounds Malaysian and can speak in the family's own voice. The full notes are in `prototype/VOICE-HANDOFF.md`.
 
 ## 1. Speech to text (the open mic)
+Chloe already added ElevenLabs Scribe live transcription (`public/js/scribe.js`, `api/scribe-token.js`). Use it when `ELEVENLABS_API_KEY` is set. Use the ILMU ASR route below only as the fallback. Do not remove Scribe.
+
 - Get the mic with `navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}})`.
 - Run a simple voice-activity check in an AudioWorklet (RMS level over a threshold).
   - Speech starts: begin a chunk.
